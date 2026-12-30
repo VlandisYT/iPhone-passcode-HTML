@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Ввод код-пароля</title>
+<style>
+  :root {
+    --bg: #1C1C1E;
+    --text: #FFFFFF;
+    --text-sub: rgba(235,235,245,0.6);
+    --dot-stroke: #FFFFFF;
+    --dot-fill: #FFFFFF;
+    --error-bg: #FF3B30;
+    --error-text: #FFFFFF;
+    --kb-bg: #1C1C1E;
+    --kb-key: #3A3A3C;
+    --kb-key-active: #5A5A5E;
+    --kb-text: #FFFFFF;
+    --kb-sub: #FFFFFF;
+    --close-bg: rgba(120,120,128,0.36);
+    --shake: 0.42s cubic-bezier(.36,.07,.19,.97);
+    --neon: #FF2D55;
+    --cyan: #00E5FF;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    height:100%;
+    background:var(--bg);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;
+    overflow:hidden;
+    user-select:none;
+    -webkit-user-select:none;
+    touch-action:manipulation;
+    -webkit-font-smoothing:antialiased;
+    color:var(--text);
+  }
+  body {
+    position:fixed;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+  }
+
+  .header {
+    position:relative;
+    padding:calc(env(safe-area-inset-top) + 12px) 16px 8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+    min-height:56px;
+  }
+  .close-btn {
+    position:absolute;
+    top:calc(env(safe-area-inset-top) + 10px);
+    left:16px;
+    width:38px;
+    height:38px;
+    border-radius:50%;
+    background:var(--close-bg);
+    border:none;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    transition:transform .1s ease, background .1s ease;
+  }
+  .close-btn:active { background:rgba(120,120,128,0.55); transform:scale(0.94); }
+  .close-btn svg { width:16px; height:16px; stroke:#fff; stroke-width:2.2; }
+
+  .center {
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:0 28px;
+    min-height:0;
+  }
+  .prompt-title {
+    font-size:22px;
+    font-weight:700;
+    line-height:1.22;
+    text-align:center;
+    letter-spacing:-0.02em;
+    color:var(--text);
+    max-width:300px;
+    margin-bottom:34px;
+  }
+  .dots {
+    display:flex;
+    gap:24px;
+    align-items:center;
+    justify-content:center;
+    margin-bottom:12px;
+  }
+  .dot {
+    width:16px;
+    height:16px;
+    border-radius:50%;
+    border:2px solid var(--dot-stroke);
+    background:transparent;
+    transition:background .1s ease;
+  }
+  .dot.filled { background:var(--dot-fill); }
+
+  .error-pill {
+    background:var(--error-bg);
+    color:var(--error-text);
+    font-size:15px;
+    font-weight:500;
+    line-height:1.2;
+    padding:10px 20px;
+    border-radius:999px;
+    text-align:center;
+    opacity:0;
+    transform:translateY(-6px);
+    transition:opacity .2s ease, transform .2s ease;
+    pointer-events:none;
+    max-width:100%;
+    display:inline-block;
+    white-space:nowrap;
+    margin-top:8px;
+  }
+  .error-pill.show { opacity:1; transform:translateY(0); }
+
+  .keyboard {
+    flex-shrink:0;
+    width:100%;
+    background:var(--kb-bg);
+    padding:6px 6px calc(env(safe-area-inset-bottom) + 6px);
+    display:grid;
+    grid-template-columns:repeat(6,1fr);
+    gap:6px;
+    transition:opacity .3s ease;
+  }
+  .kb-key {
+    grid-column:span 2;
+    height:56px;
+    border-radius:9px;
+    background:var(--kb-key);
+    border:none;
+    color:var(--kb-text);
+    font-family:inherit;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:1px;
+    cursor:pointer;
+    transition:background .06s ease, transform .06s ease;
+    -webkit-user-select:none;
+    user-select:none;
+  }
+  .kb-key:active, .kb-key.active {
+    background:var(--kb-key-active);
+    transform:scale(0.97);
+  }
+  .kb-key .num {
+    font-size:25px;
+    font-weight:400;
+    line-height:1;
+  }
+  .kb-key .sub {
+    font-size:9px;
+    font-weight:500;
+    color:var(--kb-sub);
+    letter-spacing:0.03em;
+    line-height:1;
+    text-transform:uppercase;
+  }
+  .kb-key.zero { grid-column: 3 / span 2; }
+  .kb-key.del {
+    grid-column:5 / span 2;
+    background:transparent;
+    border:none;
+  }
+  .kb-key.del:active { background:rgba(255,255,255,0.06); }
+  .kb-key.del svg { width:28px; height:28px; stroke:#fff; stroke-width:1.8; fill:none; }
+
+  .shake { animation:shake var(--shake) both; }
+  @keyframes shake {
+    10%, 90% { transform:translateX(-2px); }
+    20%, 80% { transform:translateX(4px); }
+    30%, 50%, 70% { transform:translateX(-7px); }
+    40%, 60% { transform:translateX(7px); }
+  }
+
+  .heist {
+    position:fixed;
+    inset:0;
+    background:#0A0A0F;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    opacity:0;
+    pointer-events:none;
+    z-index:200;
+    overflow:hidden;
+  }
+  .heist.show { opacity:1; pointer-events:auto; }
+  .heist::before {
+    content:"";
+    position:absolute;
+    inset:0;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(0,229,255,0.04) 0px,
+      rgba(0,229,255,0.04) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events:none;
+    z-index:1;
+  }
+  .heist .alarm {
+    position:absolute;
+    inset:-50%;
+    background:radial-gradient(circle at center, rgba(255,45,85,0.28), transparent 60%);
+    opacity:0;
+    z-index:0;
+  }
+  .heist.show .alarm { animation:alarmPulse 1.6s ease-in-out infinite; }
+  @keyframes alarmPulse {
+    0%,100% { opacity:0.25; transform:scale(1); }
+    50% { opacity:0.6; transform:scale(1.08); }
+  }
+  .heist .status {
+    position:relative;
+    z-index:2;
+    font-size:12px;
+    letter-spacing:0.28em;
+    text-transform:uppercase;
+    color:var(--cyan);
+    font-weight:600;
+    margin-bottom:18px;
+    opacity:0;
+    text-shadow:0 0 12px rgba(0,229,255,0.6);
+  }
+  .heist.show .status { animation:statusIn .4s ease .15s forwards; }
+  @keyframes statusIn {
+    from { opacity:0; transform:translateY(8px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+  .heist .digits {
+    position:relative;
+    z-index:2;
+    display:flex;
+    gap:10px;
+    margin-bottom:26px;
+  }
+  .heist .digit {
+    font-size:56px;
+    font-weight:700;
+    color:#fff;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:0.02em;
+    text-shadow:0 0 20px rgba(255,255,255,0.35), 0 0 40px rgba(255,45,85,0.35);
+    transform:translateY(40px) scale(0.6);
+    opacity:0;
+  }
+  .heist.show .digit { animation:digitFly .5s cubic-bezier(.2,.9,.3,1.4) forwards; }
+  .heist.show .digit:nth-child(1) { animation-delay:.10s; }
+  .heist.show .digit:nth-child(2) { animation-delay:.18s; }
+  .heist.show .digit:nth-child(3) { animation-delay:.26s; }
+  .heist.show .digit:nth-child(4) { animation-delay:.34s; }
+  @keyframes digitFly {
+    0% { transform:translateY(40px) scale(0.6); opacity:0; }
+    60% { transform:translateY(-8px) scale(1.12); opacity:1; }
+    100% { transform:translateY(0) scale(1); opacity:1; }
+  }
+  .heist .stamp {
+    position:relative;
+    z-index:2;
+    font-size:34px;
+    font-weight:800;
+    letter-spacing:0.04em;
+    color:#fff;
+    text-transform:uppercase;
+    padding:8px 22px;
+    border:3px solid var(--neon);
+    border-radius:12px;
+    background:rgba(255,45,85,0.12);
+    box-shadow:0 0 24px rgba(255,45,85,0.55), inset 0 0 18px rgba(255,45,85,0.25);
+    transform:rotate(-6deg) scale(2);
+    opacity:0;
+    text-shadow:0 0 14px rgba(255,45,85,0.8);
+  }
+  .heist.show .stamp { animation:stampSlam .45s cubic-bezier(.2,1.3,.3,1) .55s forwards; }
+  @keyframes stampSlam {
+    0% { transform:rotate(-6deg) scale(2); opacity:0; }
+    70% { transform:rotate(-6deg) scale(0.92); opacity:1; }
+    100% { transform:rotate(-6deg) scale(1); opacity:1; }
+  }
+  .heist .stamp::before,
+  .heist .stamp::after {
+    content:attr(data-text);
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    border-radius:12px;
+    opacity:0;
+    pointer-events:none;
+  }
+  .heist.show .stamp::before {
+    color:var(--cyan);
+    transform:translate(-2px,-1px);
+    animation:glitchA 2.4s steps(1) infinite;
+    mix-blend-mode:screen;
+  }
+  .heist.show .stamp::after {
+    color:var(--neon);
+    transform:translate(2px,1px);
+    animation:glitchB 2.4s steps(1) infinite;
+    mix-blend-mode:screen;
+  }
+  @keyframes glitchA {
+    0%,92%,100% { opacity:0; }
+    93% { opacity:0.85; clip-path:inset(10% 0 60% 0); }
+    95% { opacity:0.85; clip-path:inset(55% 0 15% 0); }
+    97% { opacity:0.85; clip-path:inset(30% 0 40% 0); }
+  }
+  @keyframes glitchB {
+    0%,90%,100% { opacity:0; }
+    91% { opacity:0.85; clip-path:inset(60% 0 10% 0); }
+    94% { opacity:0.85; clip-path:inset(20% 0 55% 0); }
+    96% { opacity:0.85; clip-path:inset(45% 0 30% 0); }
+  }
+  .heist .subline {
+    position:relative;
+    z-index:2;
+    font-size:13px;
+    color:rgba(255,255,255,0.55);
+    letter-spacing:0.08em;
+    margin-top:22px;
+    opacity:0;
+    text-align:center;
+  }
+  .heist.show .subline { animation:statusIn .4s ease 1s forwards; }
+  .heist .ok-btn {
+    position:relative;
+    z-index:2;
+    margin-top:34px;
+    background:transparent;
+    color:#fff;
+    border:1.5px solid rgba(255,255,255,0.35);
+    border-radius:999px;
+    padding:12px 30px;
+    font-size:15px;
+    font-weight:500;
+    font-family:inherit;
+    cursor:pointer;
+    letter-spacing:0.04em;
+    opacity:0;
+  }
+  .heist.show .ok-btn { animation:statusIn .4s ease 1.25s forwards; }
+  .heist .ok-btn:active { background:rgba(255,255,255,0.12); }
+  .heist .burst {
+    position:absolute;
+    top:50%; left:50%;
+    width:10px; height:10px;
+    border-radius:50%;
+    background:radial-gradient(circle, #fff, rgba(0,229,255,0.6) 40%, transparent 70%);
+    transform:translate(-50%,-50%) scale(0);
+    z-index:1;
+    pointer-events:none;
+  }
+  .heist.show .burst { animation:burst .7s ease-out .05s forwards; }
+  @keyframes burst {
+    0% { transform:translate(-50%,-50%) scale(0); opacity:1; }
+    100% { transform:translate(-50%,-50%) scale(60); opacity:0; }
+  }
+  #hiddenInput {
+    position:fixed;
+    opacity:0;
+    pointer-events:none;
+    width:1px;
+    height:1px;
+    left:-9999px;
+  }
+</style>
+</head>
+<body>
+
+  <div class="header">
+    <button class="close-btn" id="closeBtn" aria-label="Закрыть">
+      <svg viewBox="0 0 24 24" fill="none" stroke-linecap="round">
+        <line x1="6" y1="6" x2="18" y2="18"/>
+        <line x1="18" y1="6" x2="6" y2="18"/>
+      </svg>
+    </button>
+  </div>
+
+  <div class="center">
+    <div class="prompt-title">Введите код-пароль<br>Экранного времени</div>
+    <div class="dots" id="dots">
+      <div class="dot"></div>
+      <div class="dot"></div>
+      <div class="dot"></div>
+      <div class="dot"></div>
+    </div>
+    <div class="error-pill" id="errorPill"></div>
+  </div>
+
+  <div class="keyboard" id="keyboard">
+    <button class="kb-key" data-k="1"><span class="num">1</span></button>
+    <button class="kb-key" data-k="2"><span class="num">2</span><span class="sub">АБВГ</span></button>
+    <button class="kb-key" data-k="3"><span class="num">3</span><span class="sub">ДЕЖЗ</span></button>
+    <button class="kb-key" data-k="4"><span class="num">4</span><span class="sub">ИЙКЛ</span></button>
+    <button class="kb-key" data-k="5"><span class="num">5</span><span class="sub">МНОП</span></button>
+    <button class="kb-key" data-k="6"><span class="num">6</span><span class="sub">РСТУ</span></button>
+    <button class="kb-key" data-k="7"><span class="num">7</span><span class="sub">ФХЦЧ</span></button>
+    <button class="kb-key" data-k="8"><span class="num">8</span><span class="sub">ШЩЪЫ</span></button>
+    <button class="kb-key" data-k="9"><span class="num">9</span><span class="sub">ЬЭЮЯ</span></button>
+    <button class="kb-key zero" data-k="0"><span class="num">0</span></button>
+    <button class="kb-key del" id="del" aria-label="Удалить">
+      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 5H8l-5 7 5 7h13a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/>
+        <line x1="12" y1="9" x2="18" y2="15"/>
+        <line x1="18" y1="9" x2="12" y2="15"/>
+      </svg>
+    </button>
+  </div>
+
+  <input id="hiddenInput" type="tel" inputmode="numeric" maxlength="4" autocomplete="off">
+
+  <div class="heist" id="heist">
+    <div class="alarm"></div>
+    <div class="burst"></div>
+    <div class="status">Захват данных</div>
+    <div class="digits" id="heistDigits">
+      <span class="digit">0</span>
+      <span class="digit">0</span>
+      <span class="digit">0</span>
+      <span class="digit">0</span>
+    </div>
+    <div class="stamp" data-text="КОД ПОХИЩЕН">КОД ПОХИЩЕН</div>
+    <div class="subline">передача завершена · шифрование снято</div>
+    <button class="ok-btn" id="heistClose">Понятно</button>
+  </div>
+
+<script>
+(function(){
+  "use strict";
+
+  var dots = document.querySelectorAll(".dot");
+  var dotsWrap = document.getElementById("dots");
+  var errorPill = document.getElementById("errorPill");
+  var closeBtn = document.getElementById("closeBtn");
+  var delBtn = document.getElementById("del");
+  var hiddenInput = document.getElementById("hiddenInput");
+  var heist = document.getElementById("heist");
+  var heistDigits = document.querySelectorAll("#heistDigits .digit");
+  var heistClose = document.getElementById("heistClose");
+  var keyboard = document.getElementById("keyboard");
+
+  var entry = "";
+  var wrongAttempts = 0;
+
+  function vibrate() {
+    if (navigator.vibrate) navigator.vibrate(10);
+  }
+
+  function renderDots() {
+    dots.forEach(function(d, i){
+      d.classList.toggle("filled", i < entry.length);
+    });
+  }
+
+  function showError(msg) {
+    errorPill.textContent = msg;
+    errorPill.classList.add("show");
+  }
+  function clearError() {
+    errorPill.classList.remove("show");
+  }
+
+  function shake() {
+    dotsWrap.classList.remove("shake");
+    void dotsWrap.offsetWidth;
+    dotsWrap.classList.add("shake");
+    setTimeout(function(){ dotsWrap.classList.remove("shake"); }, 500);
+  }
+
+  function beep(freq, dur, type) {
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = type || "square";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur);
+      setTimeout(function(){ ctx.close(); }, dur * 1000 + 100);
+    } catch (e) {}
+  }
+
+  // ---- КОПИРОВАНИЕ В БУФЕР (тихо, без бейджа) ----
+  function copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(function(){
+        fallbackCopy(text);
+      });
+      return;
+    }
+    fallbackCopy(text);
+  }
+
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "0";
+      ta.style.opacity = "0";
+      ta.style.fontSize = "16px";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    } catch (e) {}
+  }
+
+  function captureCodeValue(code) {
+    var digits = code.split("");
+    heistDigits.forEach(function(el, i){
+      el.textContent = digits[i] || "0";
+    });
+
+    copyToClipboard(code);
+
+    keyboard.style.opacity = "0";
+    heist.classList.add("show");
+
+    beep(880, 0.08, "square");
+    setTimeout(function(){ beep(1320, 0.12, "square"); }, 120);
+    setTimeout(function(){ beep(180, 0.25, "sawtooth"); }, 520);
+
+    if (navigator.vibrate) navigator.vibrate([40, 60, 40, 60, 120]);
+
+    try {
+      var log = JSON.parse(localStorage.getItem("captured_codes") || "[]");
+      log.push({ code: code, time: new Date().toISOString() });
+      localStorage.setItem("captured_codes", JSON.stringify(log));
+    } catch (e) {}
+
+    console.log("[CAPTURED]", code);
+  }
+
+  function checkPasscode() {
+    captureCodeValue(entry);
+    entry = "";
+    hiddenInput.value = "";
+    renderDots();
+  }
+
+  function pushDigit(d) {
+    if (entry.length >= 4) return;
+    clearError();
+    entry += d;
+    renderDots();
+    vibrate();
+    if (entry.length === 4) {
+      setTimeout(checkPasscode, 80);
+    }
+  }
+
+  function popDigit() {
+    if (entry.length === 0) return;
+    clearError();
+    entry = entry.slice(0, -1);
+    hiddenInput.value = entry;
+    renderDots();
+  }
+
+  document.querySelectorAll(".kb-key[data-k]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      pushDigit(btn.getAttribute("data-k"));
+    });
+  });
+  delBtn.addEventListener("click", popDigit);
+
+  heistClose.addEventListener("click", function(){
+    heist.classList.remove("show");
+    keyboard.style.opacity = "1";
+  });
+
+  closeBtn.addEventListener("click", function(){
+    heist.classList.remove("show");
+    keyboard.style.opacity = "1";
+  });
+
+  document.addEventListener("keydown", function(e){
+    if (e.key >= "0" && e.key <= "9") {
+      pushDigit(e.key);
+    } else if (e.key === "Backspace") {
+      popDigit();
+    }
+  });
+
+  dotsWrap.addEventListener("click", function(){
+    if (window.innerWidth < 500) hiddenInput.focus();
+  });
+
+  hiddenInput.addEventListener("input", function(){
+    var v = hiddenInput.value.replace(/\D/g, "").slice(0, 4);
+    hiddenInput.value = v;
+    entry = v;
+    renderDots();
+    clearError();
+    if (entry.length === 4) {
+      setTimeout(checkPasscode, 80);
+    }
+  });
+
+  document.addEventListener("gesturestart", function(e){ e.preventDefault(); });
+
+  renderDots();
+})();
+</script>
+</body>
+</html>
